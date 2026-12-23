@@ -73,7 +73,7 @@ app.get('/', (req, res) => {
     return;
   }
   // The pod name shows which replica answered, which makes load balancing and scaling visible.
-  res.send(`Hello, World! (served by ${os.hostname()})`);
+  res.send(`Hello, World! Deployed by Jenkins on Dec 22 (served by ${os.hostname()})`);
 });
 
 app.get('/healthz', (req, res) => {

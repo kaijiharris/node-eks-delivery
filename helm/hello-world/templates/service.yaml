@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "hello-world.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "hello-world.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+    # Prometheus reaches /metrics through this port. The Ingress routes only to "http", so the
+    # load balancer never exposes it.
+    - name: metrics
+      port: {{ .Values.metricsPort }}
+      targetPort: metrics

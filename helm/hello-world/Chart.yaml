@@ -1,0 +1,6 @@
+apiVersion: v2
+name: hello-world
+description: Hello World Express app on EKS behind an internet-facing ALB, with CPU and memory autoscaling and optional Prometheus monitoring
+type: application
+version: 0.2.0
+appVersion: "1.0.0"

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "hello-world.labels" . | nindent 4 }}
+spec:
+  # No "replicas" field on purpose: the HPA owns the pod count. If the chart set it, every deploy
+  # would reset a scaled-out app back to that number.
+  selector:
+    matchLabels:
+      {{- include "hello-world.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "hello-world.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: app
+          image: "{{ required "image.repository is required" .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+            - name: metrics
+              containerPort: {{ .Values.metricsPort }}
+          env:
+            - name: PORT
+              value: {{ .Values.containerPort | quote }}
+            - name: METRICS_PORT
+              value: {{ .Values.metricsPort | quote }}
+            - name: FAULT_ERROR_RATE
+              value: {{ .Values.faultInjection.errorRate | quote }}
+          # readiness: send traffic only once the app answers. liveness: restart it if it stops answering.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          # The load balancer takes a few seconds to stop sending traffic to a pod that's shutting
+          # down. Waiting 15 seconds before the app gets SIGTERM means a deploy drops no requests.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 15
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            # Numeric IDs: Kubernetes can only verify "not root" from a number, and the
+            # Dockerfile's "USER node" is a name. In node:24-alpine, "node" is UID/GID 1000.
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true

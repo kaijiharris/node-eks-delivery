@@ -1,0 +1,51 @@
+# Defaults for the hello-world chart. Override per environment with --set or -f.
+
+image:
+  # Set at install time (--set image.repository=...), so the account ID never lands in Git.
+  repository: ""
+  # Set at install time too: Jenkins passes <build number>-<short commit>. ECR tags are immutable,
+  # so a tag is one exact image.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+containerPort: 8080
+metricsPort: 9091
+
+# Requests drive both scheduling and the HPA, which measures use as a % of the request.
+# Starting values, to check with "kubectl top pods" in the first practice run:
+#   cpu 400m     a t3.small hands out 1930m; next to the system pods, three or four app pods fill it,
+#                so scaling toward 12 makes the cluster autoscaler add nodes
+#   memory 256Mi a Node process uses about 55Mi at rest, far under the 50% target (128Mi), so
+#                memory only adds pods for a real spike, and scale-down isn't held up
+resources:
+  requests:
+    cpu: 400m
+    memory: 256Mi
+  limits:
+    memory: 384Mi
+
+service:
+  port: 80
+
+ingress:
+  enabled: true
+  # Path the ALB uses to decide whether a pod may receive traffic.
+  healthCheckPath: /healthz
+
+# 1 pod always on, at most 12 (three per node across the 4-node maximum); scale at 50% CPU or 50% memory.
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 12
+  targetCPUUtilizationPercentage: 50
+  targetMemoryUtilizationPercentage: 50
+
+# Prometheus scraping and the SLO rules. They need the Prometheus Operator's resource types
+# (installed with kube-prometheus-stack), so this stays off until monitoring is installed.
+monitoring:
+  enabled: false
+  # SLO: 99.5% of "/" requests answered without a server error. Error budget: 0.5%.
+  sloTarget: 0.995
+
+# Game-day switch: the share of "/" requests answered with a 500 on purpose. "0" is off.
+faultInjection:
+  errorRate: "0"

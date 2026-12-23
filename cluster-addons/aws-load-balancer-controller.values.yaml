@@ -1,0 +1,15 @@
+# AWS Load Balancer Controller (chart eks/aws-load-balancer-controller 3.6.0).
+# Its AWS permissions come from the IAM role in terraform/addon-roles.tf through EKS Pod Identity,
+# matched on the service account name below. The region is set here and the VPC ID at install time
+# (--set vpcId=...), so the controller never has to read them from the node's metadata service.
+clusterName: demo-eks
+region: us-east-2
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+# A request makes the scheduler and the cluster autoscaler count this pod's needs; without one it
+# would be among the first evicted when a node runs short of memory.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi

@@ -1,0 +1,22 @@
+# Cluster Autoscaler (chart autoscaler/cluster-autoscaler 9.59.0).
+# Finds the node group through the tags EKS puts on its Auto Scaling group, and scales it between
+# the group's min (1) and max (4). AWS permissions come from the IAM role in
+# terraform/addon-roles.tf through EKS Pod Identity, matched on the service account name.
+autoDiscovery:
+  clusterName: demo-eks
+awsRegion: us-east-2
+rbac:
+  serviceAccount:
+    create: true
+    name: cluster-autoscaler
+# The autoscaler's minor version should match the cluster's (1.36); the chart defaults to 1.35.
+image:
+  tag: v1.36.1
+extraArgs:
+  # Remove a node after 5 idle minutes instead of 10, so a scale-down demo finishes sooner.
+  scale-down-unneeded-time: 5m
+# A request makes the scheduler count this pod's needs, so it isn't evicted first under memory pressure.
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi

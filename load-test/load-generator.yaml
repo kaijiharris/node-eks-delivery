@@ -1,0 +1,46 @@
+# Load test for the HPA and the cluster autoscaler. Apply it, watch, then delete it:
+#   kubectl apply -f load-test/load-generator.yaml
+#   kubectl get hpa,pods -n hello-world -w        (the HPA adds app pods as CPU passes 50%)
+#   kubectl get nodes -w                          (the autoscaler adds a node when a pod doesn't fit)
+#   kubectl delete -f load-test/load-generator.yaml
+#
+# Four copies of busybox request the app in a tight loop through its in-cluster Service. Each app
+# pod reserves 400m CPU, so three or four fit on a t3.small next to the system pods; the next app
+# pod waits for the node the cluster autoscaler adds. The loops reserve only 50m each, so it's the app's
+# pods, not the load, that run out of room. More load: scale this Deployment up.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: load-test
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-generator
+  namespace: load-test
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: load-generator
+  template:
+    metadata:
+      labels:
+        app: load-generator
+    spec:
+      containers:
+        - name: wget-loop
+          image: busybox:1.37
+          command: ["/bin/sh", "-c"]
+          args:
+            - while true; do wget -q -O /dev/null http://hello-world.hello-world.svc.cluster.local/; done
+          resources:
+            requests:
+              cpu: 50m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+          securityContext:
+            runAsUser: 65534
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false

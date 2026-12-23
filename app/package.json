@@ -1,0 +1,17 @@
+{
+  "name": "hello-world-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hello World Express app on EKS",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "prom-client": "^15.1.3"
+  }
+}

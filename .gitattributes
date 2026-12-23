@@ -1,0 +1,14 @@
+# Files that run on Linux keep LF line endings, even when checked out on Windows.
+* text=auto
+*.sh text eol=lf
+*.tf text eol=lf
+*.tftpl text eol=lf
+*.tfvars text eol=lf
+*.hcl text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.tpl text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+Jenkinsfile text eol=lf
+Dockerfile text eol=lf

@@ -1,0 +1,19 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Terraform: state, plans and real variable values stay on this machine
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+*.tfvars
+!example.tfvars
+
+# Keys and local settings
+.env
+*.pem
+*.key
+kubeconfig*

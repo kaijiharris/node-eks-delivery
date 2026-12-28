@@ -1,0 +1,53 @@
+{{- if .Values.monitoring.enabled }}
+# The SLI, the SLO and the alerts, as Prometheus rules.
+#   SLI: the share of "/" requests answered without a server error (5xx). "/healthz" is left out:
+#        the probes call it, not users.
+#   SLO: monitoring.sloTarget (99.5%), so the error budget is 0.5% of requests.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-slo
+  labels:
+    {{- include "hello-world.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: {{ .Release.Name }}-sli
+      rules:
+        - record: hello_world:availability:ratio_rate5m
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", route="/", code!~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", route="/"}[5m]))
+        - record: hello_world:availability:ratio_rate1h
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", route="/", code!~"5.."}[1h]))
+            /
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", route="/"}[1h]))
+    - name: {{ .Release.Name }}-alerts
+      rules:
+        # Fast burn: errors at more than 14.4 times the budgeted rate, over both the last 5 minutes and
+        # the last hour. At that pace a 30-day budget is gone in about 2 days. The hour keeps a short
+        # blip from paging anyone; the 5 minutes let the alert clear soon after the fix.
+        - alert: HelloWorldErrorBudgetBurn
+          expr: |
+            (1 - hello_world:availability:ratio_rate5m) > (14.4 * (1 - {{ .Values.monitoring.sloTarget }}))
+            and
+            (1 - hello_world:availability:ratio_rate1h) > (14.4 * (1 - {{ .Values.monitoring.sloTarget }}))
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: hello-world is burning its error budget fast
+            description: More than 14.4 times the allowed share of server errors on "/", over 5 minutes and over 1 hour.
+        # The app's own counters can't see a total outage: with no pod running, nothing is left to
+        # count the failed requests (the load balancer answers 503 by itself). This alert watches the pods.
+        - alert: HelloWorldNoReadyPods
+          expr: |
+            sum(kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}", deployment="{{ .Release.Name }}"}) < 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: hello-world has no ready pods
+            description: The load balancer has nowhere to send traffic, so every request fails.
+{{- end }}

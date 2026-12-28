@@ -74,7 +74,7 @@ app.get('/', (req, res) => {
   }
   // The pod name shows which replica answered, which makes load balancing and scaling visible.
      res.send(`Hello, World! Deployed by Argo CD on Dec 27 (served by ${os.hostname()})`);
-
+});
 app.get('/healthz', (req, res) => {
   res.status(200).json({ status: 'ok' });
 });

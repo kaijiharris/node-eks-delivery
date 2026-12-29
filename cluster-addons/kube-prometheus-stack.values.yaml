@@ -51,9 +51,9 @@ grafana:
   resources:
     requests:
       cpu: 50m
-      memory: 128Mi
+      memory: 384Mi
     limits:
-      memory: 256Mi
+      memory: 512Mi
   # The two sidecars that load the dashboards and the Prometheus data source get requests too, so
   # the scheduler counts them.
   sidecar:

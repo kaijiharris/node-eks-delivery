@@ -42,7 +42,7 @@ autoscaling:
 # Prometheus scraping and the SLO rules. They need the Prometheus Operator's resource types
 # (installed with kube-prometheus-stack), so this stays off until monitoring is installed.
 monitoring:
-  enabled: false
+  enabled: true
   # SLO: 99.5% of "/" requests answered without a server error. Error budget: 0.5%.
   sloTarget: 0.995
 

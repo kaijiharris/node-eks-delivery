@@ -1,0 +1,39 @@
+# Argo CD (chart argo/argo-cd 10.10.1, Argo CD v3.5.4), trimmed to what this project uses so it
+# fits next to the app on t3.small nodes.
+configs:
+  params:
+    # TLS ends at the port-forward used to reach the UI; nothing is exposed to the internet.
+    server.insecure: true
+  cm:
+    # Check Git for new commits every 60 s instead of the default 120 s, so deploys show up sooner.
+    timeout.reconciliation: 60s
+
+# Requests make the scheduler and the cluster autoscaler count Argo CD's memory; without them its
+# pods would be the first evicted when a node runs short.
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+server:
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+redis:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+
+dex:
+  enabled: false # no single sign-on; the built-in admin user is enough here
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0 # only one Application, defined in gitops/application.yaml.tpl

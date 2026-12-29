@@ -1,0 +1,87 @@
+# kube-prometheus-stack (chart prometheus-community/kube-prometheus-stack 96.2.1): Prometheus,
+# Alertmanager, Grafana, node-exporter and kube-state-metrics, sized to fit on t3.small nodes.
+# Nothing is exposed to the internet: the three web pages are reached with kubectl port-forward.
+
+# EKS runs the control plane, so its scheduler, controller manager and etcd can't be scraped, and
+# kube-proxy serves metrics only on each node's localhost. Turning them off keeps their "down"
+# alerts from firing forever.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+
+prometheus:
+  prometheusSpec:
+    # Pick up ServiceMonitors and PrometheusRules from every namespace, such as the app's own.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # 6 hours of data on the pod's own disk, no volume: enough for a demo. Production keeps weeks on a volume.
+    retention: 6h
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
+      limits:
+        memory: 800Mi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+
+grafana:
+  # No admin password in Git: the chart makes a random one and keeps it in the Kubernetes Secret
+  # kube-prometheus-stack-grafana.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  # The two sidecars that load the dashboards and the Prometheus data source get requests too, so
+  # the scheduler counts them.
+  sidecar:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+
+prometheusOperator:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 96Mi
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 48Mi

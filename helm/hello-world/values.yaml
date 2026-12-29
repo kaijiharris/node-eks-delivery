@@ -5,7 +5,7 @@ image:
   repository: ""
   # Set at install time too: Jenkins passes <build number>-<short commit>. ECR tags are immutable,
   # so a tag is one exact image.
-  tag: "3-823e464"
+  tag: "4-b66a9cc"
   pullPolicy: IfNotPresent
 
 containerPort: 8080

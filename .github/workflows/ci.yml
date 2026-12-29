@@ -1,0 +1,72 @@
+# CI for the gitops branch: build the image, push it to ECR, and record the new tag in Git. CD is
+# Argo CD, which sees the changed tag in helm/hello-world/values.yaml and rolls the cluster forward.
+# No AWS keys are stored: the job assumes an IAM role through GitHub's OIDC token. The role's ARN is
+# the repository secret AWS_ROLE_ARN: it holds the account ID, and secrets are masked in the logs.
+name: CI - build, push, bump image tag
+
+on:
+  push:
+    branches: [gitops]
+    paths:
+      - "app/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit the new image tag
+  id-token: write # request the OIDC token for AWS
+
+concurrency:
+  group: ci-gitops
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-2
+  ECR_REPOSITORY: demo-hello-world
+
+jobs:
+  build-push-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: AWS credentials via OIDC (no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true # the account ID shows as *** in every log line
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build (tag = run number + short commit; ECR tags are immutable)
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          TAG="${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+          # A re-run keeps the run number and commit, and ECR never lets a tag move: give it its own tag.
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then TAG="$TAG-r$GITHUB_RUN_ATTEMPT"; fi
+          IMAGE="$REGISTRY/$ECR_REPOSITORY:$TAG"
+          docker build --provenance=false -t "$IMAGE" ./app
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Push to ECR
+        run: docker push "$IMAGE"
+
+      - name: Record the new tag in Git (Argo CD deploys from this file)
+        run: |
+          # Start from the branch's newest commit: an earlier run may have added its own tag commit
+          # while this one was building, and a push from an older commit would be rejected.
+          git fetch origin gitops
+          git checkout -B gitops FETCH_HEAD
+          sed -i -E "s/^(  tag: )\"[^\"]*\"/\1\"$TAG\"/" helm/hello-world/values.yaml
+          grep -n "  tag:" helm/hello-world/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add helm/hello-world/values.yaml
+          if git diff --cached --quiet; then echo "tag unchanged"; exit 0; fi
+          git commit -m "deploy: hello-world image $TAG [skip ci]"
+          git push
